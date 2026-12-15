@@ -43,6 +43,13 @@ describe('TransactionsController', () => {
     controller = moduleRef.get(TransactionsController);
   });
 
+  it('returns the fees the API charges', () => {
+    expect(controller.getFees()).toEqual({
+      baseFeeInCents: 300000,
+      deliveryFeeInCents: 800000,
+    });
+  });
+
   it('returns the acceptance tokens or 502', async () => {
     await expect(controller.acceptanceTokens()).resolves.toEqual(ACCEPTANCE);
     gateway.acceptanceFails = true;

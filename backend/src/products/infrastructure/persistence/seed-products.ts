@@ -10,7 +10,7 @@ export const SEED_PRODUCTS: readonly Product[] = [
     priceInCents: 18990000,
     currency: 'COP',
     stock: 12,
-    imageUrl: '/images/headphones.webp',
+    imageUrl: '/images/headphones.svg',
   },
   {
     id: '3f1c2a9e-6b1d-4c3a-9f0e-1a2b3c4d5e02',
@@ -19,7 +19,7 @@ export const SEED_PRODUCTS: readonly Product[] = [
     priceInCents: 32990000,
     currency: 'COP',
     stock: 5,
-    imageUrl: '/images/smartwatch.webp',
+    imageUrl: '/images/smartwatch.svg',
   },
   {
     id: '3f1c2a9e-6b1d-4c3a-9f0e-1a2b3c4d5e03',
@@ -28,6 +28,6 @@ export const SEED_PRODUCTS: readonly Product[] = [
     priceInCents: 9990000,
     currency: 'COP',
     stock: 20,
-    imageUrl: '/images/speaker.webp',
+    imageUrl: '/images/speaker.svg',
   },
 ];

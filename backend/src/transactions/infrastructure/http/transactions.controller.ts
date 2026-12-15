@@ -2,6 +2,7 @@ import {
   Body,
   Controller,
   Get,
+  Inject,
   Param,
   ParseUUIDPipe,
   Post,
@@ -13,9 +14,12 @@ import { CreateTransaction } from '../../application/create-transaction.use-case
 import { GetAcceptanceTokens } from '../../application/get-acceptance-tokens.use-case';
 import { GetTransaction } from '../../application/get-transaction.use-case';
 import { AcceptanceTokens } from '../../application/ports/payment-gateway';
+import type { Fees } from '../../domain/transaction';
 import { toHttpException } from './checkout-error.mapper';
 import { createTransactionSchema } from './create-transaction.schema';
 import { toTransactionView, TransactionView } from './transaction.view';
+
+export const FEES = Symbol('FEES');
 
 @Controller()
 export class TransactionsController {
@@ -23,7 +27,14 @@ export class TransactionsController {
     private readonly createTransaction: CreateTransaction,
     private readonly getTransaction: GetTransaction,
     private readonly getAcceptanceTokens: GetAcceptanceTokens,
+    @Inject(FEES) private readonly fees: Fees,
   ) {}
+
+  /** Fees shown in the summary; the API charges these same values. */
+  @Get('fees')
+  getFees(): Fees {
+    return this.fees;
+  }
 
   /** Terms the customer accepts before paying (step 2 of the checkout). */
   @Get('acceptance-tokens')
