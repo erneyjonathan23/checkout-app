@@ -6,7 +6,7 @@ Tienda de una sola página donde la persona elige un producto, paga con tarjeta 
 |---|---|
 | **App** | _pendiente: URL de CloudFront_ |
 | **API** | _pendiente: URL del API_ |
-| **Documentación del API (Swagger)** | `/docs` en el API (local: <http://localhost:3000/docs>) |
+| **Documentación del API (Swagger)** | _pendiente: URL de CloudFront_ + `/api/docs` (local: <http://localhost:3000/docs>) |
 
 ## Contenido
 
@@ -40,7 +40,9 @@ flowchart LR
   end
   SPA -- "1. tarjeta (llave pública)" --> PP[(Pasarela de pagos)]
   PP -- "token" --> SPA
-  SPA -- "2. token + datos" --> API[API Nest.js]
+  SPA -- "2. token + datos" --> CF[CloudFront]
+  CF -- "/*" --> S3[(S3: la app)]
+  CF -- "/api/*" --> GW[HTTP API] --> API[Lambda: API Nest.js]
   API -- "3. cobro firmado (llave privada)" --> PP
   API --> DB[(DynamoDB)]
 ```
@@ -156,7 +158,10 @@ erDiagram
 - **Firma de integridad** (SHA-256) en cada cobro. La llave privada y el secreto solo viven en el servidor, en variables de entorno.
 - **Cabeceras de seguridad** con Helmet: HSTS, CSP, `nosniff`, `X-Frame-Options`, sin `X-Powered-By`.
 - **CORS** solo para el dominio del front (`CORS_ORIGIN`).
-- **Límite de peticiones:** 100 por minuto por cliente, y 10 intentos de pago por minuto.
+- **Límite de peticiones:** 100 por minuto por cliente, y 10 intentos de pago por minuto. En AWS se cuenta por la IP real de la persona (la que informa CloudFront), y el API Gateway pone además un tope general de 20 peticiones por segundo.
+- **El API solo responde a través de CloudFront:** CloudFront le agrega un secreto a cada petición y el API rechaza (403) las que llegan sin él, así nadie se salta las cabeceras de seguridad ni el límite.
+- **CSP del sitio:** el navegador solo puede hablar con el propio dominio y, para crear el token de la tarjeta, con la pasarela de pagos. También `Permissions-Policy`, HSTS de 2 años y `X-Frame-Options: DENY`.
+- **Mínimo privilegio en AWS:** la Lambda solo puede leer, crear y actualizar registros de sus 4 tablas (nunca borrar), el bucket es privado y solo CloudFront lo lee.
 - **Respuestas mínimas:** la transacción no devuelve el correo ni el teléfono del cliente.
 - **Mensajes de error** del proveedor de tarjetas: el front muestra uno genérico, porque el original puede repetir datos de la tarjeta.
 - **Accesibilidad:** detrás de un modal abierto, la página queda `inert`.
@@ -210,23 +215,47 @@ Todas con Jest. Si la cobertura baja del 80 %, la prueba falla, y GitHub Actions
 ```bash
 cd backend && npm run test:cov && npm run test:e2e
 cd frontend && npm run test:cov
+cd infra && npm run test:cov
 ```
 
 | | Pruebas | Sentencias | Ramas | Funciones | Líneas |
 |---|---|---|---|---|---|
-| **Backend** | 115 unitarias + 9 e2e | 99,78 % | 93,26 % | 99,14 % | 99,74 % |
+| **Backend** | 130 unitarias + 9 e2e | 99,8 % | 94,52 % | 99,2 % | 99,77 % |
 | **Front** | 84 | 100 % | 98,96 % | 100 % | 100 % |
+| **Infraestructura (CDK)** | 20 | 100 % | 100 % | 100 % | 100 % |
 
 - **Backend:** casos de uso con adaptadores en memoria; repositorios de DynamoDB con `aws-sdk-client-mock`; adaptador de la pasarela con `fetch` simulado; e2e con `supertest`.
 - **Front:** Testing Library, incluido el flujo completo de los 5 pasos y retomar un pago después de recargar.
+- **Infraestructura:** pruebas de la plantilla de CloudFormation: tablas, permisos mínimos, cabeceras, que el API solo se alcance por CloudFront, etc.
+- **Lambda:** el handler se prueba con un evento de API Gateway simulado.
 - **Fuera de la cobertura:** `main.ts`, los `*.module.ts`, `src/scripts/` y `runtimeConfig.ts`, porque solo arrancan la app, conectan piezas o leen variables de entorno.
 
 Además, el flujo se probó contra el sandbox real: la tarjeta aprobada asigna la entrega y descuenta el stock; la rechazada lo devuelve.
 
 ## Despliegue
 
-_Pendiente._ El plan en AWS:
+Todo en AWS, definido como código con CDK (`infra/`), en `us-east-1`:
 
-- **Front:** S3 + CloudFront (HTTPS y cabeceras de seguridad).
-- **API:** AWS Lambda + API Gateway.
-- **Datos:** DynamoDB con pago por uso.
+| Pieza | Servicio | Por qué |
+|---|---|---|
+| App (React) | S3 privado + CloudFront | HTTPS, caché en el borde y cabeceras de seguridad |
+| API (Nest.js) | Lambda (Node 24, ARM) + API Gateway HTTP API, en `/api` del mismo dominio | Sin servidores que mantener; sin CORS porque comparte dominio con la app |
+| Datos | DynamoDB bajo demanda | Sin costo fijo; las actualizaciones condicionales cuidan el stock |
+| Costos | AWS Budgets (opcional) | Correo antes de pasar el presupuesto del mes |
+
+Con el tráfico de una prueba, todo queda dentro de la capa gratuita o cuesta centavos de dólar al mes. No hay VPC ni NAT Gateway.
+
+### Cómo desplegar
+
+Requiere Node 24, la [AWS CLI](https://aws.amazon.com/cli/) con una sesión iniciada (`aws login`) y `backend/.env` con las llaves.
+
+```bash
+ALERT_EMAIL=tu@correo.com scripts/deploy.sh
+```
+
+El script compila el API y la app, crea o actualiza el stack, carga los productos y comprueba que `/api/products` responda. Al final imprime las URLs. La primera vez tarda unos 10 minutos por CloudFront.
+
+- `scripts/deploy.sh --synth` genera la plantilla sin tocar AWS.
+- `scripts/destroy.sh` borra todo lo creado.
+
+**Llaves:** se leen de `backend/.env` (que no está en git) y quedan como variables de entorno de la Lambda, cifradas en reposo. Para producción se usaría AWS Secrets Manager.
