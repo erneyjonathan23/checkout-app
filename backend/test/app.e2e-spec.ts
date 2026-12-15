@@ -3,6 +3,8 @@ import { Test, TestingModule } from '@nestjs/testing';
 import request from 'supertest';
 import { App } from 'supertest/types';
 import { AppModule } from './../src/app.module';
+import { PaymentGateway } from './../src/transactions/application/ports/payment-gateway';
+import { FakePaymentGateway } from './support/fake-payment-gateway';
 import { SEED_PRODUCTS } from './../src/products/infrastructure/persistence/seed-products';
 
 describe('Products API (e2e)', () => {
@@ -11,7 +13,10 @@ describe('Products API (e2e)', () => {
   beforeEach(async () => {
     const moduleFixture: TestingModule = await Test.createTestingModule({
       imports: [AppModule],
-    }).compile();
+    })
+      .overrideProvider(PaymentGateway)
+      .useValue(new FakePaymentGateway())
+      .compile();
 
     app = moduleFixture.createNestApplication();
     await app.init();

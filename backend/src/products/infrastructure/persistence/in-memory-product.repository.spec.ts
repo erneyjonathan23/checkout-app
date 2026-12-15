@@ -24,3 +24,25 @@ describe('InMemoryProductRepository', () => {
     }
   });
 });
+
+describe('InMemoryProductRepository stock', () => {
+  const [first] = SEED_PRODUCTS;
+  const stockOf = async (repository: InMemoryProductRepository) =>
+    (await repository.findById(first.id))?.stock;
+
+  it('reserves only when there is enough stock', async () => {
+    const repository = new InMemoryProductRepository([{ ...first, stock: 2 }]);
+    await expect(repository.reserveStock(first.id, 3)).resolves.toBe(false);
+    await expect(repository.reserveStock(first.id, 2)).resolves.toBe(true);
+    await expect(repository.reserveStock(first.id, 1)).resolves.toBe(false);
+    await expect(repository.reserveStock('missing', 1)).resolves.toBe(false);
+    expect(await stockOf(repository)).toBe(0);
+  });
+
+  it('gives units back', async () => {
+    const repository = new InMemoryProductRepository([{ ...first, stock: 0 }]);
+    await repository.releaseStock(first.id, 2);
+    await repository.releaseStock('missing', 1);
+    expect(await stockOf(repository)).toBe(2);
+  });
+});
