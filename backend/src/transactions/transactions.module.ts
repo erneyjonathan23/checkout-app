@@ -16,9 +16,12 @@ import { GetAcceptanceTokens } from './application/get-acceptance-tokens.use-cas
 import { GetTransaction } from './application/get-transaction.use-case';
 import { PaymentGateway } from './application/ports/payment-gateway';
 import { TransactionSettler } from './application/transaction-settler';
-import { TransactionRepository } from './domain/transaction';
+import { Fees, TransactionRepository } from './domain/transaction';
 import { feesFromEnv, paymentConfigFromEnv } from './infrastructure/config';
-import { TransactionsController } from './infrastructure/http/transactions.controller';
+import {
+  FEES,
+  TransactionsController,
+} from './infrastructure/http/transactions.controller';
 import { HttpPaymentGateway } from './infrastructure/payment/http-payment-gateway';
 import { DynamoTransactionRepository } from './infrastructure/persistence/dynamodb-transaction.repository';
 import { InMemoryTransactionRepository } from './infrastructure/persistence/in-memory-transaction.repository';
@@ -43,6 +46,7 @@ import { InMemoryTransactionRepository } from './infrastructure/persistence/in-m
       dynamodb: (client, tables) =>
         new DynamoTransactionRepository(client, tables.transactions),
     }),
+    { provide: FEES, useFactory: () => feesFromEnv(process.env) },
     {
       provide: PaymentGateway,
       useFactory: () =>
@@ -66,6 +70,7 @@ import { InMemoryTransactionRepository } from './infrastructure/persistence/in-m
         transactions: TransactionRepository,
         gateway: PaymentGateway,
         settler: TransactionSettler,
+        fees: Fees,
       ) =>
         new CreateTransaction({
           products,
@@ -74,7 +79,7 @@ import { InMemoryTransactionRepository } from './infrastructure/persistence/in-m
           transactions,
           gateway,
           settler,
-          fees: feesFromEnv(process.env),
+          fees,
         }),
       inject: [
         ProductRepository,
@@ -83,6 +88,7 @@ import { InMemoryTransactionRepository } from './infrastructure/persistence/in-m
         TransactionRepository,
         PaymentGateway,
         TransactionSettler,
+        FEES,
       ],
     },
     {
