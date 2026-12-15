@@ -1,0 +1,365 @@
+{
+  "info": {
+    "name": "Checkout API",
+    "description": "Flujo completo del checkout: productos, términos, token de la tarjeta, pago, estado y webhook.\n\nCorre la carpeta \"Flujo de pago\" en orden (Run collection). Variables:\n- baseUrl: http://localhost:3000 en local, o https://<dominio-de-CloudFront>/api en AWS.\n- paymentApiUrl y publicKey: API y llave pública del sandbox, para crear el token de la tarjeta (como hace el navegador).\n- eventsSecret: solo para el webhook firmado.\n\nTodos los valores en centavos de COP.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "variable": [
+    {
+      "key": "baseUrl",
+      "value": "http://localhost:3000"
+    },
+    {
+      "key": "paymentApiUrl",
+      "value": ""
+    },
+    {
+      "key": "publicKey",
+      "value": ""
+    },
+    {
+      "key": "eventsSecret",
+      "value": ""
+    },
+    {
+      "key": "cardNumber",
+      "value": "4242424242424242",
+      "description": "4242… aprobada, 4111… rechazada"
+    },
+    {
+      "key": "productId",
+      "value": ""
+    },
+    {
+      "key": "acceptanceToken",
+      "value": ""
+    },
+    {
+      "key": "personalDataAuthToken",
+      "value": ""
+    },
+    {
+      "key": "cardToken",
+      "value": ""
+    },
+    {
+      "key": "transactionId",
+      "value": ""
+    },
+    {
+      "key": "gatewayTransactionId",
+      "value": "gw-demo",
+      "description": "Id del pago en la pasarela (no lo expone el API)"
+    },
+    {
+      "key": "totalInCents",
+      "value": ""
+    }
+  ],
+  "item": [
+    {
+      "name": "Flujo de pago",
+      "item": [
+        {
+          "name": "1. Productos",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/products"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('200 con productos', () => {",
+                  "  pm.response.to.have.status(200);",
+                  "  const products = pm.response.json();",
+                  "  pm.expect(products).to.be.an('array').that.is.not.empty;",
+                  "  const available = products.find((p) => p.stock > 0);",
+                  "  pm.expect(available, 'algún producto con stock').to.exist;",
+                  "  pm.collectionVariables.set('productId', available.id);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "2. Producto",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/products/{{productId}}"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('200 con stock', () => {",
+                  "  pm.response.to.have.status(200);",
+                  "  pm.expect(pm.response.json().stock).to.be.a('number');",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "3. Tarifas",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/fees"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('tarifa base y envío', () => {",
+                  "  const fees = pm.response.json();",
+                  "  pm.expect(fees).to.have.keys('baseFeeInCents', 'deliveryFeeInCents');",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "4. Términos (tokens de un solo uso)",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/acceptance-tokens",
+            "description": "Se piden de nuevo para cada intento de pago."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('tokens de aceptación', () => {",
+                  "  pm.response.to.have.status(200);",
+                  "  const body = pm.response.json();",
+                  "  pm.collectionVariables.set('acceptanceToken', body.acceptanceToken);",
+                  "  pm.collectionVariables.set('personalDataAuthToken', body.personalDataAuthToken);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "5. Token de la tarjeta (pasarela, llave pública)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{publicKey}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{paymentApiUrl}}/tokens/cards",
+            "description": "Lo que hace el navegador: la tarjeta va directo a la pasarela y el API solo recibe el token.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"number\": \"{{cardNumber}}\",\n  \"cvc\": \"123\",\n  \"exp_month\": \"08\",\n  \"exp_year\": \"29\",\n  \"card_holder\": \"Prueba Sandbox\"\n}"
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('token de la tarjeta', () => {",
+                  "  pm.response.to.have.status(201);",
+                  "  pm.collectionVariables.set('cardToken', pm.response.json().data.id);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "6. Pagar",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/transactions",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"productId\": \"{{productId}}\",\n  \"quantity\": 1,\n  \"customer\": {\n    \"email\": \"sandbox@example.com\",\n    \"fullName\": \"Prueba Sandbox\",\n    \"phoneNumber\": \"3001234567\"\n  },\n  \"delivery\": {\n    \"addressLine\": \"Calle 10 # 20-30\",\n    \"city\": \"Medellín\",\n    \"region\": \"Antioquia\"\n  },\n  \"payment\": {\n    \"cardToken\": \"{{cardToken}}\",\n    \"installments\": 1,\n    \"acceptanceToken\": \"{{acceptanceToken}}\",\n    \"personalDataAuthToken\": \"{{personalDataAuthToken}}\"\n  }\n}"
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('201 con la transacción', () => {",
+                  "  pm.response.to.have.status(201);",
+                  "  const tx = pm.response.json();",
+                  "  pm.expect(tx.status).to.be.oneOf(['PENDING', 'APPROVED', 'DECLINED', 'ERROR']);",
+                  "  pm.expect(tx).to.not.have.property('customer');",
+                  "  pm.collectionVariables.set('transactionId', tx.id);",
+                  "  pm.collectionVariables.set('totalInCents', tx.amounts.totalInCents);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "7. Estado del pago",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/transactions/{{transactionId}}",
+            "description": "Mientras siga PENDING, el API le pregunta a la pasarela. Repetir hasta que cambie."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('estado y entrega', () => {",
+                  "  pm.response.to.have.status(200);",
+                  "  const tx = pm.response.json();",
+                  "  if (tx.status === 'APPROVED') pm.expect(tx.delivery.status).to.eql('ASSIGNED');",
+                  "  if (['DECLINED', 'VOIDED', 'ERROR'].includes(tx.status)) pm.expect(tx.delivery.status).to.eql('CANCELLED');",
+                  "});"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "Webhook",
+      "item": [
+        {
+          "name": "Evento firmado (transaction.updated)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/webhooks/payments",
+            "description": "Simula el aviso firmado de la pasarela; necesita eventsSecret. El API no expone el id que la pasarela le da al pago (gatewayTransactionId), así que con los datos de prueba responde 200 IGNORED: muestra que la firma es válida sin cambiar ningún pago. Solo un evento real, con el id y el monto del pago, lo cierra.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"event\": \"transaction.updated\",\n  \"data\": {\n    \"transaction\": {\n      \"id\": \"{{gatewayTransactionId}}\",\n      \"reference\": \"{{transactionId}}\",\n      \"status\": \"APPROVED\",\n      \"amount_in_cents\": \"{{totalInCents}}\"\n    }\n  },\n  \"signature\": {\n    \"properties\": [\n      \"transaction.id\",\n      \"transaction.status\",\n      \"transaction.amount_in_cents\"\n    ],\n    \"checksum\": \"{{checksum}}\"\n  },\n  \"timestamp\": \"{{timestamp}}\"\n}"
+            }
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "// Firma como la pasarela: SHA-256 de los valores firmados + timestamp + secreto.",
+                  "const v = (k) => pm.collectionVariables.get(k);",
+                  "const timestamp = Math.floor(Date.now() / 1000);",
+                  "const raw = `${v('gatewayTransactionId')}APPROVED${v('totalInCents')}${timestamp}${v('eventsSecret')}`;",
+                  "pm.variables.set('timestamp', timestamp);",
+                  "pm.variables.set('checksum', CryptoJS.SHA256(raw).toString());",
+                  "// amount_in_cents y timestamp deben ir como números en el JSON.",
+                  "const body = JSON.parse(pm.request.body.raw",
+                  "  .replace('\"{{totalInCents}}\"', v('totalInCents'))",
+                  "  .replace('\"{{timestamp}}\"', timestamp));",
+                  "pm.request.body.raw = JSON.stringify(body);"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('aceptado', () => {",
+                  "  pm.response.to.have.status(200);",
+                  "  pm.expect(pm.response.json().outcome).to.be.oneOf(['SETTLED', 'ALREADY_SETTLED', 'IGNORED']);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Evento sin firma válida (401)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/webhooks/payments",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"event\": \"transaction.updated\",\n  \"data\": {\n    \"transaction\": {\n      \"id\": \"x\",\n      \"reference\": \"x\",\n      \"status\": \"APPROVED\",\n      \"amount_in_cents\": 1\n    }\n  },\n  \"signature\": {\n    \"properties\": [\n      \"transaction.id\",\n      \"transaction.status\",\n      \"transaction.amount_in_cents\"\n    ],\n    \"checksum\": \"0000000000000000000000000000000000000000000000000000000000000000\"\n  },\n  \"timestamp\": 1797350000\n}"
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('401', () => pm.response.to.have.status(401));"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "Documentación",
+      "item": [
+        {
+          "name": "OpenAPI (JSON)",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/docs-json"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('200', () => pm.response.to.have.status(200));"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

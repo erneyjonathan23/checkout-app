@@ -46,7 +46,8 @@ const KNOWN_STATUSES: readonly TransactionStatus[] = [
   'ERROR',
 ];
 
-const toStatus = (status: string): TransactionStatus =>
+/** The provider's status in our terms; anything unknown is an ERROR. */
+export const toStatus = (status: string): TransactionStatus =>
   KNOWN_STATUSES.includes(status as TransactionStatus)
     ? (status as TransactionStatus)
     : 'ERROR';

@@ -74,6 +74,7 @@ describe('configureApp', () => {
       '/products/{id}',
       '/transactions',
       '/transactions/{id}',
+      '/webhooks/payments',
     ]);
     const body =
       res.body.paths['/transactions'].post.requestBody.content[

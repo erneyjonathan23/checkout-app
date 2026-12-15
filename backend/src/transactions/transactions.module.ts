@@ -14,22 +14,30 @@ import {
 import { CreateTransaction } from './application/create-transaction.use-case';
 import { GetAcceptanceTokens } from './application/get-acceptance-tokens.use-case';
 import { GetTransaction } from './application/get-transaction.use-case';
+import { HandlePaymentEvent } from './application/handle-payment-event.use-case';
+import { PaymentEventVerifier } from './application/ports/payment-event-verifier';
 import { PaymentGateway } from './application/ports/payment-gateway';
 import { TransactionSettler } from './application/transaction-settler';
 import { Fees, TransactionRepository } from './domain/transaction';
-import { feesFromEnv, paymentConfigFromEnv } from './infrastructure/config';
+import {
+  feesFromEnv,
+  paymentConfigFromEnv,
+  paymentEventsSecretFromEnv,
+} from './infrastructure/config';
+import { PaymentEventsController } from './infrastructure/http/payment-events.controller';
 import {
   FEES,
   TransactionsController,
 } from './infrastructure/http/transactions.controller';
 import { HttpPaymentGateway } from './infrastructure/payment/http-payment-gateway';
+import { SignedPaymentEventVerifier } from './infrastructure/payment/signed-payment-event.verifier';
 import { DynamoTransactionRepository } from './infrastructure/persistence/dynamodb-transaction.repository';
 import { InMemoryTransactionRepository } from './infrastructure/persistence/in-memory-transaction.repository';
 
 /** Composition root of the checkout: ports on the left, adapters on the right. */
 @Module({
   imports: [DatabaseModule, ProductsModule],
-  controllers: [TransactionsController],
+  controllers: [TransactionsController, PaymentEventsController],
   providers: [
     repositoryProvider(CustomerRepository, {
       memory: () => new InMemoryCustomerRepository(),
@@ -105,6 +113,20 @@ import { InMemoryTransactionRepository } from './infrastructure/persistence/in-m
         PaymentGateway,
         TransactionSettler,
       ],
+    },
+    {
+      provide: PaymentEventVerifier,
+      useFactory: () =>
+        new SignedPaymentEventVerifier(paymentEventsSecretFromEnv(process.env)),
+    },
+    {
+      provide: HandlePaymentEvent,
+      useFactory: (
+        verifier: PaymentEventVerifier,
+        transactions: TransactionRepository,
+        settler: TransactionSettler,
+      ) => new HandlePaymentEvent(verifier, transactions, settler),
+      inject: [PaymentEventVerifier, TransactionRepository, TransactionSettler],
     },
     {
       provide: GetAcceptanceTokens,
