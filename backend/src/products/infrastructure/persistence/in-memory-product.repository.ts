@@ -21,4 +21,19 @@ export class InMemoryProductRepository extends ProductRepository {
   findById(id: string): Promise<Product | null> {
     return Promise.resolve(this.products.get(id) ?? null);
   }
+
+  reserveStock(id: string, quantity: number): Promise<boolean> {
+    const product = this.products.get(id);
+    if (!product || product.stock < quantity) return Promise.resolve(false);
+    this.products.set(id, { ...product, stock: product.stock - quantity });
+    return Promise.resolve(true);
+  }
+
+  releaseStock(id: string, quantity: number): Promise<void> {
+    const product = this.products.get(id);
+    if (product) {
+      this.products.set(id, { ...product, stock: product.stock + quantity });
+    }
+    return Promise.resolve();
+  }
 }
