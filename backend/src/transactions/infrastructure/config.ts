@@ -37,3 +37,7 @@ export const feesFromEnv = (env: Env): Fees => ({
   baseFeeInCents: nonNegativeInteger(env, 'BASE_FEE_IN_CENTS', 300000),
   deliveryFeeInCents: nonNegativeInteger(env, 'DELIVERY_FEE_IN_CENTS', 800000),
 });
+
+/** Secret that signs the provider's webhook events (optional locally). */
+export const paymentEventsSecretFromEnv = (env: Env): string | undefined =>
+  env.PAYMENT_EVENTS_SECRET || undefined;

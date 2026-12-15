@@ -90,10 +90,13 @@ return andThenAsync(pending, (transaction) => this.charge(transaction, input));
 | GET | `/acceptance-tokens` | Términos que la persona acepta antes de pagar (un solo uso) |
 | POST | `/transactions` | Reserva el stock, crea la transacción en PENDING y cobra la tarjeta |
 | GET | `/transactions/:id` | Estado de la transacción y de la entrega; mientras siga PENDING, consulta a la pasarela |
+| POST | `/webhooks/payments` | Aviso firmado de la pasarela cuando un pago cambia (401 si la firma no es válida) |
 
 Respuestas de error de `POST /transactions`: 400 (cuerpo inválido), 404 (producto), 409 (sin stock), 429 (demasiados intentos). Todos los valores van en **centavos de COP**.
 
-La especificación completa está en Swagger (`/docs`) y en JSON (`/docs-json`), que se puede importar en Postman.
+La especificación completa está en Swagger (`/docs`) y en JSON (`/docs-json`).
+
+**Postman:** [`postman/checkout-api.postman_collection.json`](postman/checkout-api.postman_collection.json) recorre el flujo completo en orden (productos → términos → token de la tarjeta → pago → estado), guarda cada id para la siguiente petición y valida las respuestas. Solo hay que llenar `baseUrl`, `paymentApiUrl` y `publicKey`.
 
 ## Modelo de datos
 
@@ -150,12 +153,13 @@ erDiagram
 - **Los tokens de aceptación son de un solo uso.** La pasarela rechaza un segundo pago con los mismos, así que el front los pide de nuevo en cada intento.
 - **Tarifas:** tarifa base de 3.000 COP y envío de 8.000 COP, configurables (`BASE_FEE_IN_CENTS`, `DELIVERY_FEE_IN_CENTS`). El API recalcula el total: el del front solo se muestra.
 - **Estado del pago:** el front consulta `GET /transactions/:id` cada 2 segundos, hasta 30 veces. Mientras siga PENDING, el API le pregunta a la pasarela.
+- **Webhook:** si la persona cierra la página, la pasarela avisa a `POST /webhooks/payments` y el pago se cierra igual (stock y entrega incluidos). El API verifica la firma (SHA-256 con el secreto de eventos) y que el aviso coincida con el pago guardado: id de la pasarela y monto. Así no sirve reenviar un aviso real de otro pago. Los avisos repetidos no cambian nada. La URL se registra en el panel del comercio; como la cuenta del sandbox es compartida, no la registramos ahí.
 
 ## Seguridad
 
 - **Datos de tarjeta:** se convierten en token en el navegador. El número y el CVC solo existen en el formulario; no van al API, a Redux ni a `localStorage`.
 - **Validación estricta** con zod: el API rechaza campos desconocidos (por ejemplo, un número de tarjeta).
-- **Firma de integridad** (SHA-256) en cada cobro. La llave privada y el secreto solo viven en el servidor, en variables de entorno.
+- **Firma de integridad** (SHA-256) en cada cobro, y verificación de la firma de cada aviso del webhook. La llave privada y los secretos solo viven en el servidor, en variables de entorno.
 - **Cabeceras de seguridad** con Helmet: HSTS, CSP, `nosniff`, `X-Frame-Options`, sin `X-Powered-By`.
 - **CORS** solo para el dominio del front (`CORS_ORIGIN`).
 - **Límite de peticiones:** 100 por minuto por cliente, y 10 intentos de pago por minuto. En AWS se cuenta por la IP real de la persona (la que informa CloudFront), y el API Gateway pone además un tope general de 20 peticiones por segundo.
@@ -220,9 +224,9 @@ cd infra && npm run test:cov
 
 | | Pruebas | Sentencias | Ramas | Funciones | Líneas |
 |---|---|---|---|---|---|
-| **Backend** | 130 unitarias + 9 e2e | 99,8 % | 94,52 % | 99,2 % | 99,77 % |
+| **Backend** | 157 unitarias + 11 e2e | 99,83 % | 94,63 % | 99,29 % | 99,8 % |
 | **Front** | 84 | 100 % | 98,96 % | 100 % | 100 % |
-| **Infraestructura (CDK)** | 20 | 100 % | 100 % | 100 % | 100 % |
+| **Infraestructura (CDK)** | 21 | 100 % | 100 % | 100 % | 100 % |
 
 - **Backend:** casos de uso con adaptadores en memoria; repositorios de DynamoDB con `aws-sdk-client-mock`; adaptador de la pasarela con `fetch` simulado; e2e con `supertest`.
 - **Front:** Testing Library, incluido el flujo completo de los 5 pasos y retomar un pago después de recargar.

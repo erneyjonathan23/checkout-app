@@ -16,6 +16,12 @@ export interface PaymentGatewayError {
   readonly reason: string;
 }
 
+/** A payment notification without a valid signature. */
+export interface InvalidPaymentEvent {
+  readonly type: 'INVALID_PAYMENT_EVENT';
+  readonly reason: string;
+}
+
 export const outOfStock = (
   productId: string,
   requested: number,
@@ -34,5 +40,14 @@ export const paymentGatewayError = (reason: string): PaymentGatewayError => ({
   reason,
 });
 
+export const invalidPaymentEvent = (reason: string): InvalidPaymentEvent => ({
+  type: 'INVALID_PAYMENT_EVENT',
+  reason,
+});
+
 export type CheckoutError =
-  ProductNotFound | OutOfStock | TransactionNotFound | PaymentGatewayError;
+  | ProductNotFound
+  | OutOfStock
+  | TransactionNotFound
+  | PaymentGatewayError
+  | InvalidPaymentEvent;

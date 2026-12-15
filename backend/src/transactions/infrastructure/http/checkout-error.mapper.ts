@@ -3,6 +3,7 @@ import {
   ConflictException,
   HttpException,
   NotFoundException,
+  UnauthorizedException,
 } from '@nestjs/common';
 import { CheckoutError } from '../../domain/transaction-errors';
 
@@ -22,5 +23,8 @@ export const toHttpException = (error: CheckoutError): HttpException => {
       });
     case 'PAYMENT_GATEWAY_ERROR':
       return new BadGatewayException('The payment provider is not available');
+    case 'INVALID_PAYMENT_EVENT':
+      // The reason stays in the server: no hints for whoever forges events.
+      return new UnauthorizedException('Invalid event signature');
   }
 };
