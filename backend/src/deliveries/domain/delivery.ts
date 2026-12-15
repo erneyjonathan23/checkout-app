@@ -26,5 +26,9 @@ export interface Delivery {
 export abstract class DeliveryRepository {
   abstract save(delivery: Delivery): Promise<void>;
   abstract findByTransactionId(transactionId: string): Promise<Delivery | null>;
-  abstract updateStatus(id: string, status: DeliveryStatus): Promise<void>;
+  /** One delivery per transaction. Does nothing if there is none. */
+  abstract updateStatus(
+    transactionId: string,
+    status: DeliveryStatus,
+  ): Promise<void>;
 }

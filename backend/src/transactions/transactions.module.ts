@@ -1,10 +1,16 @@
 import { Module } from '@nestjs/common';
 import { CustomerRepository } from '../customers/domain/customer';
+import { DynamoCustomerRepository } from '../customers/infrastructure/dynamodb-customer.repository';
 import { InMemoryCustomerRepository } from '../customers/infrastructure/in-memory-customer.repository';
 import { DeliveryRepository } from '../deliveries/domain/delivery';
+import { DynamoDeliveryRepository } from '../deliveries/infrastructure/dynamodb-delivery.repository';
 import { InMemoryDeliveryRepository } from '../deliveries/infrastructure/in-memory-delivery.repository';
 import { ProductRepository } from '../products/domain/product.repository';
 import { ProductsModule } from '../products/products.module';
+import {
+  DatabaseModule,
+  repositoryProvider,
+} from '../shared/infrastructure/database/database.module';
 import { CreateTransaction } from './application/create-transaction.use-case';
 import { GetAcceptanceTokens } from './application/get-acceptance-tokens.use-case';
 import { GetTransaction } from './application/get-transaction.use-case';
@@ -14,16 +20,29 @@ import { TransactionRepository } from './domain/transaction';
 import { feesFromEnv, paymentConfigFromEnv } from './infrastructure/config';
 import { TransactionsController } from './infrastructure/http/transactions.controller';
 import { HttpPaymentGateway } from './infrastructure/payment/http-payment-gateway';
+import { DynamoTransactionRepository } from './infrastructure/persistence/dynamodb-transaction.repository';
 import { InMemoryTransactionRepository } from './infrastructure/persistence/in-memory-transaction.repository';
 
 /** Composition root of the checkout: ports on the left, adapters on the right. */
 @Module({
-  imports: [ProductsModule],
+  imports: [DatabaseModule, ProductsModule],
   controllers: [TransactionsController],
   providers: [
-    { provide: CustomerRepository, useClass: InMemoryCustomerRepository },
-    { provide: DeliveryRepository, useClass: InMemoryDeliveryRepository },
-    { provide: TransactionRepository, useClass: InMemoryTransactionRepository },
+    repositoryProvider(CustomerRepository, {
+      memory: () => new InMemoryCustomerRepository(),
+      dynamodb: (client, tables) =>
+        new DynamoCustomerRepository(client, tables.customers),
+    }),
+    repositoryProvider(DeliveryRepository, {
+      memory: () => new InMemoryDeliveryRepository(),
+      dynamodb: (client, tables) =>
+        new DynamoDeliveryRepository(client, tables.deliveries),
+    }),
+    repositoryProvider(TransactionRepository, {
+      memory: () => new InMemoryTransactionRepository(),
+      dynamodb: (client, tables) =>
+        new DynamoTransactionRepository(client, tables.transactions),
+    }),
     {
       provide: PaymentGateway,
       useFactory: () =>

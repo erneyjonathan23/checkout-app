@@ -38,16 +38,14 @@ export class TransactionSettler {
     }
     if (status === 'PENDING') return updated;
 
-    const delivery = await this.deliveries.findByTransactionId(transaction.id);
     if (status === 'APPROVED') {
-      if (delivery) await this.deliveries.updateStatus(delivery.id, 'ASSIGNED');
+      await this.deliveries.updateStatus(transaction.id, 'ASSIGNED');
     } else {
       await this.products.releaseStock(
         transaction.productId,
         transaction.quantity,
       );
-      if (delivery)
-        await this.deliveries.updateStatus(delivery.id, 'CANCELLED');
+      await this.deliveries.updateStatus(transaction.id, 'CANCELLED');
     }
     return updated;
   }
