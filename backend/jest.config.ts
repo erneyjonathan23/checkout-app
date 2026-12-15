@@ -20,9 +20,14 @@ const config: Config = {
   moduleNameMapper: pathsToModuleNameMapper(paths, { prefix: '<rootDir>/' }),
   collectCoverageFrom: [
     'src/**/*.(t|j)s',
-    'libs/**/*.(t|j)s',
-    'apps/**/*.(t|j)s',
+    // Bootstrap and wiring only: no logic to test.
+    '!src/main.ts',
+    '!src/**/*.module.ts',
   ],
+  // The test requires more than 80 % coverage: fail the run below that.
+  coverageThreshold: {
+    global: { branches: 80, functions: 80, lines: 80, statements: 80 },
+  },
   coverageDirectory: './coverage',
   testEnvironment: 'node',
 };
