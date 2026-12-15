@@ -1,7 +1,8 @@
 import { Module } from '@nestjs/common';
 import { APP_GUARD } from '@nestjs/core';
-import { ThrottlerGuard, ThrottlerModule } from '@nestjs/throttler';
+import { ThrottlerModule } from '@nestjs/throttler';
 import { ProductsModule } from './products/products.module';
+import { ClientIpThrottlerGuard } from './shared/infrastructure/http/client-ip.throttler.guard';
 import { TransactionsModule } from './transactions/transactions.module';
 
 @Module({
@@ -11,6 +12,6 @@ import { TransactionsModule } from './transactions/transactions.module';
     ProductsModule,
     TransactionsModule,
   ],
-  providers: [{ provide: APP_GUARD, useClass: ThrottlerGuard }],
+  providers: [{ provide: APP_GUARD, useClass: ClientIpThrottlerGuard }],
 })
 export class AppModule {}

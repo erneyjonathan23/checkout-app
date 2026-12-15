@@ -83,6 +83,66 @@ describe('configureApp', () => {
     expect(body.additionalProperties).toBe(false);
   });
 
+  it('serves everything under the API prefix, docs included', async () => {
+    const server = await start({ API_PREFIX: 'api' });
+    await request(server).get('/api/products').expect(200);
+    await request(server).get('/products').expect(404);
+    const docs = await request(server).get('/api/docs-json').expect(200);
+    expect(Object.keys(docs.body.paths)).toContain('/api/transactions');
+  });
+
+  it('sends no CORS headers when the front shares the domain', async () => {
+    const res = await request(await start({ CORS_ORIGIN: '' }))
+      .get('/products')
+      .set('Origin', 'https://shop.example.com');
+    expect(res.headers['access-control-allow-origin']).toBeUndefined();
+  });
+
+  it('refuses requests that do not come through the CDN', async () => {
+    const server = await start({ ORIGIN_VERIFY_SECRET: 's3cret' });
+    await request(server).get('/products').expect(403);
+    await request(server)
+      .get('/products')
+      .set('x-origin-verify', 'wrong!')
+      .expect(403);
+    await request(server)
+      .get('/products')
+      .set('x-origin-verify', 's3cret')
+      .expect(200);
+  });
+
+  describe('behind CloudFront', () => {
+    const previous = process.env.TRUST_CDN_HEADERS;
+    afterEach(() => {
+      process.env.TRUST_CDN_HEADERS = previous;
+    });
+
+    const pay = (server: App, viewer: string) =>
+      request(server)
+        .post('/transactions')
+        .set('CloudFront-Viewer-Address', viewer)
+        .send({});
+
+    it('limits each viewer, not the CDN address all requests share', async () => {
+      process.env.TRUST_CDN_HEADERS = 'true';
+      const server = await start({});
+      for (let i = 0; i < 10; i += 1) {
+        await pay(server, '203.0.113.7:1000').expect(400);
+      }
+      await pay(server, '203.0.113.7:2000').expect(429);
+      await pay(server, '198.51.100.2:1000').expect(400);
+    });
+
+    it('ignores the header unless the deployment trusts it', async () => {
+      delete process.env.TRUST_CDN_HEADERS;
+      const server = await start({});
+      for (let i = 0; i < 10; i += 1) {
+        await pay(server, `203.0.113.${i}:1000`).expect(400);
+      }
+      await pay(server, '198.51.100.2:1000').expect(429);
+    });
+  });
+
   it('limits payment attempts to 10 a minute per client', async () => {
     const server = await start({});
     for (let i = 0; i < 10; i += 1) {
