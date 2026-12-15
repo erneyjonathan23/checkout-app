@@ -1,0 +1,25 @@
+{
+  "name": "checkout-infra",
+  "version": "0.0.1",
+  "private": true,
+  "description": "AWS infrastructure (CDK): DynamoDB, Lambda, HTTP API, S3 and CloudFront",
+  "scripts": {
+    "build": "tsc --noEmit",
+    "test": "jest",
+    "test:cov": "jest --coverage",
+    "cdk": "cdk"
+  },
+  "dependencies": {
+    "aws-cdk-lib": "^2.279.0",
+    "constructs": "^10.8.1"
+  },
+  "devDependencies": {
+    "@types/jest": "^30.0.0",
+    "@types/node": "^26.6.12",
+    "aws-cdk": "^2.1150.0",
+    "jest": "^30.5.2",
+    "ts-jest": "^29.4.15",
+    "tsx": "^4.23.16",
+    "typescript": "^6.0.3"
+  }
+}

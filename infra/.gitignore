@@ -1,0 +1,5 @@
+node_modules/
+cdk.out/
+# Secret shared by CloudFront and the API, created by scripts/deploy.sh
+.origin-secret
+build/

@@ -46,3 +46,20 @@ jobs:
       - run: npm run build
       - name: Unit tests (fails under 80 % coverage)
         run: npm run test:cov
+
+  infra:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: infra
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: infra/package-lock.json
+      - run: npm ci
+      - run: npm run build
+      - name: Infrastructure tests (fails under 80 % coverage)
+        run: npm run test:cov
