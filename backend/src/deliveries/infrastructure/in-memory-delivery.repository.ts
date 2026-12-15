@@ -4,24 +4,22 @@ import {
   DeliveryStatus,
 } from '../domain/delivery';
 
+/** Keyed by transaction: each transaction has one delivery. */
 export class InMemoryDeliveryRepository extends DeliveryRepository {
   private readonly deliveries = new Map<string, Delivery>();
 
   save(delivery: Delivery): Promise<void> {
-    this.deliveries.set(delivery.id, delivery);
+    this.deliveries.set(delivery.transactionId, delivery);
     return Promise.resolve();
   }
 
   findByTransactionId(transactionId: string): Promise<Delivery | null> {
-    const found = [...this.deliveries.values()].find(
-      (delivery) => delivery.transactionId === transactionId,
-    );
-    return Promise.resolve(found ?? null);
+    return Promise.resolve(this.deliveries.get(transactionId) ?? null);
   }
 
-  updateStatus(id: string, status: DeliveryStatus): Promise<void> {
-    const delivery = this.deliveries.get(id);
-    if (delivery) this.deliveries.set(id, { ...delivery, status });
+  updateStatus(transactionId: string, status: DeliveryStatus): Promise<void> {
+    const delivery = this.deliveries.get(transactionId);
+    if (delivery) this.deliveries.set(transactionId, { ...delivery, status });
     return Promise.resolve();
   }
 }

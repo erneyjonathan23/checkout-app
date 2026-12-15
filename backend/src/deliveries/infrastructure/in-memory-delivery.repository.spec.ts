@@ -21,7 +21,7 @@ describe('InMemoryDeliveryRepository', () => {
   it('saves, finds by transaction and updates the status', async () => {
     const repository = new InMemoryDeliveryRepository();
     await repository.save(DELIVERY);
-    await repository.updateStatus('d-1', 'ASSIGNED');
+    await repository.updateStatus('t-1', 'ASSIGNED');
     await repository.updateStatus('missing', 'CANCELLED');
 
     await expect(repository.findByTransactionId('t-1')).resolves.toEqual({

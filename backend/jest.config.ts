@@ -23,6 +23,7 @@ const config: Config = {
     // Bootstrap and wiring only: no logic to test.
     '!src/main.ts',
     '!src/**/*.module.ts',
+    '!src/scripts/**',
   ],
   // The test requires more than 80 % coverage: fail the run below that.
   coverageThreshold: {

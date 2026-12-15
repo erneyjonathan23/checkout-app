@@ -83,6 +83,30 @@ const created = async (
   return result.value;
 };
 
+const transactionWithoutDelivery = async (
+  transactions: InMemoryTransactionRepository,
+): Promise<Transaction> => {
+  const orphan: Transaction = {
+    id: 'orphan',
+    reference: 'orphan',
+    productId: PRODUCT.id,
+    customerId: 'customer-1',
+    quantity: 1,
+    amounts: {
+      productInCents: 1,
+      baseFeeInCents: 0,
+      deliveryFeeInCents: 0,
+      totalInCents: 1,
+    },
+    currency: 'COP',
+    status: 'PENDING',
+    createdAt: '2026-12-15T11:00:00.000Z',
+    updatedAt: '2026-12-15T11:00:00.000Z',
+  };
+  await transactions.save(orphan);
+  return orphan;
+};
+
 describe('CreateTransaction', () => {
   it('fails with PRODUCT_NOT_FOUND for an unknown product', async () => {
     const { create, gateway } = setup();
@@ -236,23 +260,7 @@ describe('GetTransaction', () => {
 
   it('does not poll a PENDING transaction that never reached the provider', async () => {
     const { get, gateway, transactions } = setup();
-    await transactions.save({
-      id: 'orphan',
-      reference: 'orphan',
-      productId: PRODUCT.id,
-      customerId: 'customer-1',
-      quantity: 1,
-      amounts: {
-        productInCents: 1,
-        baseFeeInCents: 0,
-        deliveryFeeInCents: 0,
-        totalInCents: 1,
-      },
-      currency: 'COP',
-      status: 'PENDING',
-      createdAt: '2026-12-15T11:00:00.000Z',
-      updatedAt: '2026-12-15T11:00:00.000Z',
-    });
+    await transactionWithoutDelivery(transactions);
 
     const result = await get.execute('orphan');
 
@@ -290,15 +298,15 @@ describe('TransactionSettler', () => {
   it.each(['APPROVED', 'DECLINED'] as const)(
     'settles as %s even if the delivery is missing',
     async (status) => {
-      const { create, settler, deliveries } = setup();
-      const transaction = await created(create);
-      jest.spyOn(deliveries, 'findByTransactionId').mockResolvedValue(null);
-      const updateStatus = jest.spyOn(deliveries, 'updateStatus');
+      const { settler, transactions, deliveries } = setup();
+      const orphan = await transactionWithoutDelivery(transactions);
 
-      const settled = await settler.settle(transaction, status);
+      const settled = await settler.settle(orphan, status);
 
       expect(settled.status).toBe(status);
-      expect(updateStatus).not.toHaveBeenCalled();
+      await expect(
+        deliveries.findByTransactionId(orphan.id),
+      ).resolves.toBeNull();
     },
   );
 });
