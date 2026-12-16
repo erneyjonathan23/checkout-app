@@ -11,7 +11,7 @@
 # Settings come from backend/.env (payment keys, fees). Optional:
 #   ALERT_EMAIL=you@example.com   monthly budget alarm by email
 #   MONTHLY_BUDGET_USD=5          its limit (default 5)
-#   AWS_REGION=us-east-1          region (default us-east-1)
+#   DEPLOY_REGION=us-east-2       region (default: the AWS CLI's region, else us-east-1)
 set -euo pipefail
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
@@ -28,7 +28,11 @@ set -a
 # shellcheck disable=SC1091
 source "$ROOT/backend/.env"
 set +a
-export AWS_REGION="${AWS_REGION:-us-east-1}"
+# The AWS CLI's region wins over backend/.env, which is for local DynamoDB:
+# new accounts may only use their home region.
+DEPLOY_REGION="${DEPLOY_REGION:-$(aws configure get region 2>/dev/null || true)}"
+export AWS_REGION="${DEPLOY_REGION:-us-east-1}"
+export AWS_DEFAULT_REGION="$AWS_REGION"
 export CDK_DEFAULT_REGION="$AWS_REGION"
 for name in PAYMENT_API_URL PAYMENT_PUBLIC_KEY PAYMENT_PRIVATE_KEY PAYMENT_INTEGRITY_SECRET; do
   [[ -n "${!name:-}" ]] || fail "$name is empty in backend/.env"
@@ -46,6 +50,9 @@ if ! $SYNTH_ONLY; then
   aws sts get-caller-identity --query Account --output text >/dev/null 2>&1 \
     || fail "No AWS session. Sign in with: aws login"
   export CDK_DEFAULT_ACCOUNT="$(aws sts get-caller-identity --query Account --output text)"
+  # Hand the CLI session (aws login, SSO…) to CDK as temporary credentials.
+  eval "$(aws configure export-credentials --format env)"
+  echo "  Account $CDK_DEFAULT_ACCOUNT, region $AWS_REGION"
 fi
 
 # ── 1. Build ─────────────────────────────────────────────────────────────

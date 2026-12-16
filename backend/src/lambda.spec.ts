@@ -55,11 +55,13 @@ describe('lambda handler', () => {
   });
 
   const invoke = async (path: string, headers?: Record<string, string>) =>
-    (await handler(
-      httpEvent(path, headers),
-      { callbackWaitsForEmptyEventLoop: true } as Context,
-      () => undefined,
-    )) as HttpResult;
+    (await handler(httpEvent(path, headers), {
+      callbackWaitsForEmptyEventLoop: true,
+    } as Context)) as HttpResult;
+
+  it('uses the async two-parameter signature Node.js 24 requires', () => {
+    expect(handler).toHaveLength(2);
+  });
 
   it('answers API Gateway requests with the Nest app', async () => {
     const res = await invoke('/api/products', {

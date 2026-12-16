@@ -59,6 +59,7 @@ describe('CheckoutStack', () => {
       Environment: {
         Variables: Match.objectLike({
           DATABASE: 'dynamodb',
+          NODE_OPTIONS: Match.stringLikeRegexp('--experimental-require-module'),
           API_PREFIX: 'api',
           CORS_ORIGIN: '',
           ORIGIN_VERIFY_SECRET: SECRET,
