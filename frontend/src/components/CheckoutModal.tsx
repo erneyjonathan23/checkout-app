@@ -18,6 +18,7 @@ import {
 import { closeCheckout, submitDetails } from '../store/checkoutSlice';
 import { useAppDispatch, useAppSelector } from '../store';
 import { CardBrandLogo } from './CardBrandLogo';
+import { CheckoutSteps } from './CheckoutSteps';
 import { Field } from './Field';
 
 const emptyCard: CardForm = { number: '', holder: '', expiry: '', cvc: '' };
@@ -85,6 +86,7 @@ export function CheckoutModal({ now = () => new Date() }: { now?: () => Date }) 
             ×
           </button>
         </header>
+        <CheckoutSteps current="Datos" />
 
         <form className="modal__body" onSubmit={onSubmit} noValidate>
           {checkout.notice && (

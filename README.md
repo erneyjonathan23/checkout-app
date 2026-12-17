@@ -151,6 +151,7 @@ erDiagram
 - **El stock se aparta al crear la transacción**, con una sola actualización condicional (`stock >= cantidad`). Así dos pagos al mismo tiempo no venden la misma unidad. Si el pago se rechaza o falla, las unidades vuelven.
 - **Cerrar una transacción pasa una sola vez.** `updateIfPending` solo cambia una transacción que sigue en PENDING (condición en DynamoDB). Si dos consultas llegan juntas, solo una devuelve stock o asigna la entrega.
 - **Una entrega por transacción.** Se crea en PENDING, pasa a ASSIGNED si el pago se aprueba y a CANCELLED si no.
+- **Clientes y entregas sin rutas propias.** Se crean dentro de `POST /transactions` (el cliente se guarda o actualiza por correo) y la entrega se consulta en `GET /transactions/:id`. No hay `GET /customers` ni `GET /deliveries` públicos porque expondrían datos personales sin autenticación.
 - **Los tokens de aceptación son de un solo uso.** La pasarela rechaza un segundo pago con los mismos, así que el front los pide de nuevo en cada intento.
 - **Tarifas:** tarifa base de 3.000 COP y envío de 8.000 COP, configurables (`BASE_FEE_IN_CENTS`, `DELIVERY_FEE_IN_CENTS`). El API recalcula el total: el del front solo se muestra.
 - **Estado del pago:** el front consulta `GET /transactions/:id` cada 2 segundos, hasta 30 veces. Mientras siga PENDING, el API le pregunta a la pasarela.
@@ -165,7 +166,7 @@ erDiagram
 - **CORS** solo para el dominio del front (`CORS_ORIGIN`).
 - **Límite de peticiones:** 100 por minuto por cliente, y 10 intentos de pago por minuto. En AWS se cuenta por la IP real de la persona (la que informa CloudFront), y el API Gateway pone además un tope general de 20 peticiones por segundo.
 - **El API solo responde a través de CloudFront:** CloudFront le agrega un secreto a cada petición y el API rechaza (403) las que llegan sin él, así nadie se salta las cabeceras de seguridad ni el límite.
-- **CSP del sitio:** el navegador solo puede hablar con el propio dominio y, para crear el token de la tarjeta, con la pasarela de pagos. También `Permissions-Policy`, HSTS de 2 años y `X-Frame-Options: DENY`.
+- **CSP del sitio:** el navegador solo puede hablar con el propio dominio y, para crear el token de la tarjeta, con la pasarela de pagos. También `Permissions-Policy`, `Cross-Origin-Opener-Policy` y `Cross-Origin-Resource-Policy`, HSTS de 2 años y `X-Frame-Options: DENY`.
 - **Mínimo privilegio en AWS:** la Lambda solo puede leer, crear y actualizar registros de sus 4 tablas (nunca borrar), el bucket es privado y solo CloudFront lo lee.
 - **Respuestas mínimas:** la transacción no devuelve el correo ni el teléfono del cliente.
 - **Mensajes de error** del proveedor de tarjetas: el front muestra uno genérico, porque el original puede repetir datos de la tarjeta.
@@ -225,8 +226,8 @@ cd infra && npm run test:cov
 
 | | Pruebas | Sentencias | Ramas | Funciones | Líneas |
 |---|---|---|---|---|---|
-| **Backend** | 157 unitarias + 11 e2e | 99,83 % | 94,63 % | 99,29 % | 99,8 % |
-| **Front** | 84 | 100 % | 98,96 % | 100 % | 100 % |
+| **Backend** | 158 unitarias + 11 e2e | 99,66 % | 94,63 % | 98,6 % | 99,8 % |
+| **Front** | 86 | 100 % | 99,03 % | 100 % | 100 % |
 | **Infraestructura (CDK)** | 21 | 100 % | 100 % | 100 % | 100 % |
 
 - **Backend:** casos de uso con adaptadores en memoria; repositorios de DynamoDB con `aws-sdk-client-mock`; adaptador de la pasarela con `fetch` simulado; e2e con `supertest`.

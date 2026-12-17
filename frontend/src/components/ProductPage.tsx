@@ -65,6 +65,26 @@ function ProductCard({ product }: { product: Product }) {
   );
 }
 
+/** Grey card with the same shape as a product, shown while loading. */
+function ProductSkeleton() {
+  return (
+    <div
+      className="product product--skeleton"
+      aria-hidden="true"
+      data-testid="product-skeleton"
+    >
+      <div className="product__image skeleton" />
+      <div className="product__body">
+        <div className="skeleton skeleton--title" />
+        <div className="skeleton skeleton--text" />
+        <div className="skeleton skeleton--text skeleton--short" />
+        <div className="skeleton skeleton--price" />
+        <div className="skeleton skeleton--button" />
+      </div>
+    </div>
+  );
+}
+
 export function ProductPage() {
   const dispatch = useAppDispatch();
   const { items, status, error } = useAppSelector((state) => state.products);
@@ -76,7 +96,7 @@ export function ProductPage() {
         <p>Paga seguro con tu tarjeta de crédito.</p>
       </header>
       {status === 'loading' && items.length === 0 && (
-        <p className="status" role="status">
+        <p className="visually-hidden" role="status">
           Cargando productos…
         </p>
       )}
@@ -93,9 +113,11 @@ export function ProductPage() {
         </div>
       )}
       <section className="products" aria-label="Productos">
-        {items.map((product) => (
-          <ProductCard key={product.id} product={product} />
-        ))}
+        {status === 'loading' && items.length === 0
+          ? [0, 1, 2].map((i) => <ProductSkeleton key={i} />)
+          : items.map((product) => (
+              <ProductCard key={product.id} product={product} />
+            ))}
       </section>
     </main>
   );

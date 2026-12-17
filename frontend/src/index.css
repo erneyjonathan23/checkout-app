@@ -591,3 +591,228 @@ legend {
     transition: none !important;
   }
 }
+
+/* ---------- Accessibility helpers ---------- */
+.visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  padding: 0;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+  border: 0;
+}
+
+/* ---------- Progress steps ---------- */
+.steps {
+  --steps-done: var(--green-500);
+  --steps-todo: var(--line);
+  --steps-text: var(--ink-soft);
+  --steps-current-text: var(--green-900);
+  list-style: none;
+  margin: 0;
+  padding: 12px var(--space);
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+}
+
+.steps--dark {
+  --steps-done: #7fd1a8;
+  --steps-todo: rgb(255 255 255 / 0.3);
+  --steps-text: rgb(255 255 255 / 0.75);
+  --steps-current-text: #fff;
+}
+
+.steps__item {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  font-size: 0.75rem;
+  color: var(--steps-text);
+  text-align: center;
+  min-width: 0;
+}
+
+/* The line that joins each dot with the previous one. */
+.steps__item + .steps__item::before {
+  content: '';
+  position: absolute;
+  top: 13px;
+  right: calc(50% + 18px);
+  width: calc(100% - 36px);
+  height: 2px;
+  background: var(--steps-todo);
+}
+
+.steps__item--done + .steps__item::before {
+  background: var(--steps-done);
+}
+
+.steps__dot {
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  font-weight: 700;
+  font-size: 0.8rem;
+  border: 2px solid var(--steps-todo);
+}
+
+.steps__item--done .steps__dot {
+  background: var(--steps-done);
+  border-color: var(--steps-done);
+  color: #fff;
+}
+
+.steps--dark .steps__item--done .steps__dot {
+  color: var(--green-900);
+}
+
+.steps__item--current .steps__dot {
+  border-color: var(--steps-done);
+  color: var(--steps-current-text);
+  box-shadow: 0 0 0 4px color-mix(in srgb, var(--steps-done) 25%, transparent);
+}
+
+.steps__item--current .steps__label {
+  color: var(--steps-current-text);
+  font-weight: 700;
+}
+
+.steps__label {
+  overflow-wrap: anywhere;
+}
+
+.modal .steps {
+  border-bottom: 1px solid var(--line);
+}
+
+.result .steps {
+  padding-inline: 0;
+}
+
+@media (min-width: 640px) {
+  .backdrop .steps {
+    width: min(100%, 560px);
+    margin-inline: auto;
+  }
+}
+
+/* ---------- Loading placeholders ---------- */
+.skeleton {
+  border-radius: 8px;
+  background: linear-gradient(
+    90deg,
+    var(--green-100) 25%,
+    #f4faf7 50%,
+    var(--green-100) 75%
+  );
+  background-size: 200% 100%;
+  animation: shimmer 1.4s ease-in-out infinite;
+}
+
+.product--skeleton .product__image {
+  border-radius: 0;
+}
+
+.skeleton--title {
+  height: 22px;
+  width: 60%;
+}
+
+.skeleton--text {
+  height: 14px;
+}
+
+.skeleton--short {
+  width: 75%;
+}
+
+.skeleton--price {
+  height: 26px;
+  width: 40%;
+  margin-top: 8px;
+}
+
+.skeleton--button {
+  height: 48px;
+  margin-top: 8px;
+  border-radius: 12px;
+}
+
+@keyframes shimmer {
+  from {
+    background-position: 100% 0;
+  }
+  to {
+    background-position: -100% 0;
+  }
+}
+
+/* ---------- Product polish ---------- */
+.product {
+  transition:
+    transform 0.2s ease-out,
+    box-shadow 0.2s ease-out;
+  animation: slide-up 0.35s ease-out both;
+}
+
+.product:nth-child(2) {
+  animation-delay: 0.06s;
+}
+
+.product:nth-child(3) {
+  animation-delay: 0.12s;
+}
+
+.product__image {
+  transition: transform 0.4s ease-out;
+}
+
+@media (hover: hover) {
+  .product:not(.product--skeleton):hover {
+    transform: translateY(-4px);
+    box-shadow: 0 16px 40px rgb(15 61 42 / 0.18);
+  }
+
+  .product:not(.product--skeleton):hover .product__image {
+    transform: scale(1.04);
+  }
+}
+
+.product__stock {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.product__stock::before {
+  content: '';
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: currentColor;
+}
+
+/* ---------- Modal and result motion ---------- */
+@media (min-width: 640px) {
+  .modal {
+    animation: pop-in 0.25s cubic-bezier(0.2, 0.9, 0.3, 1.2);
+  }
+}
+
+.result__icon:not(.result__icon--pending) {
+  animation: pop-in 0.4s cubic-bezier(0.2, 0.9, 0.3, 1.4);
+}
+
+@keyframes pop-in {
+  from {
+    transform: scale(0.85);
+    opacity: 0;
+  }
+}

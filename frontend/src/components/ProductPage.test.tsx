@@ -48,6 +48,7 @@ describe('ProductPage', () => {
     const { store } = renderWithStore(<ProductPage />);
     store.dispatch({ type: 'products/fetch/pending' });
     expect(await screen.findByText('Cargando productos…')).toBeInTheDocument();
+    expect(screen.getAllByTestId('product-skeleton')).toHaveLength(3);
 
     store.dispatch({
       type: 'products/fetch/rejected',
