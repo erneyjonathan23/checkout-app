@@ -4,9 +4,10 @@ Tienda de una sola página donde la persona elige un producto, paga con tarjeta 
 
 | | |
 |---|---|
-| **App** | _pendiente: URL de CloudFront_ |
-| **API** | _pendiente: URL del API_ |
-| **Documentación del API (Swagger)** | _pendiente: URL de CloudFront_ + `/api/docs` (local: <http://localhost:3000/docs>) |
+| **App** | <https://d12gyje7a7f48b.cloudfront.net> |
+| **API** | <https://d12gyje7a7f48b.cloudfront.net/api> (por ejemplo, [`/api/products`](https://d12gyje7a7f48b.cloudfront.net/api/products)) |
+| **Documentación del API (Swagger)** | <https://d12gyje7a7f48b.cloudfront.net/api/docs> (local: <http://localhost:3000/docs>) |
+| **Postman** | [`postman/checkout-api.postman_collection.json`](postman/checkout-api.postman_collection.json), con `baseUrl` = `https://d12gyje7a7f48b.cloudfront.net/api` |
 
 ## Contenido
 
@@ -238,7 +239,7 @@ Además, el flujo se probó contra el sandbox real: la tarjeta aprobada asigna l
 
 ## Despliegue
 
-Todo en AWS, definido como código con CDK (`infra/`), en `us-east-1`:
+Todo en AWS, definido como código con CDK (`infra/`), en `us-east-2` (la región principal de la cuenta):
 
 | Pieza | Servicio | Por qué |
 |---|---|---|
@@ -251,7 +252,7 @@ Con el tráfico de una prueba, todo queda dentro de la capa gratuita o cuesta ce
 
 ### Cómo desplegar
 
-Requiere Node 24, la [AWS CLI](https://aws.amazon.com/cli/) con una sesión iniciada (`aws login`) y `backend/.env` con las llaves.
+Requiere Node 24, la [AWS CLI](https://aws.amazon.com/cli/) con una sesión iniciada (`aws login`) y `backend/.env` con las llaves. Usa la región configurada en la AWS CLI (o `DEPLOY_REGION`).
 
 ```bash
 ALERT_EMAIL=tu@correo.com scripts/deploy.sh

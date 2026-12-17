@@ -121,7 +121,9 @@ export class CheckoutStack extends Stack {
       }),
       environment: {
         NODE_ENV: 'production',
-        NODE_OPTIONS: '--enable-source-maps',
+        // Nest 12 ships as ES modules and the compiled API is CommonJS: the
+        // Lambda runtime needs require(esm) switched on explicitly.
+        NODE_OPTIONS: '--enable-source-maps --experimental-require-module',
         DATABASE: 'dynamodb',
         DYNAMODB_TABLE_PREFIX: prefix,
         API_PREFIX: API_PATH,
