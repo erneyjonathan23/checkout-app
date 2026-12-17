@@ -394,8 +394,10 @@ legend {
   z-index: 10;
   display: flex;
   flex-direction: column;
-  background: var(--green-900);
-  color: #fff;
+  /* Light back layer: same family as the store, no jump to a dark screen. */
+  background: var(--green-100);
+  color: var(--ink);
+  animation: fade-in 0.25s ease-out;
 }
 
 .backdrop__back {
@@ -408,7 +410,8 @@ legend {
 .backdrop__back img {
   width: 96px;
   border-radius: 10px;
-  background: var(--green-100);
+  background: var(--surface);
+  box-shadow: var(--shadow);
 }
 
 .backdrop__product {
@@ -417,7 +420,7 @@ legend {
 }
 
 .backdrop__meta {
-  opacity: 0.8;
+  color: var(--ink-soft);
 }
 
 .backdrop__front {
@@ -426,6 +429,7 @@ legend {
   background: var(--surface);
   color: var(--ink);
   border-radius: 20px 20px 0 0;
+  box-shadow: 0 -8px 30px rgb(15 61 42 / 0.12);
   padding: var(--space);
   padding-bottom: calc(var(--space) + env(safe-area-inset-bottom));
   display: flex;
@@ -509,11 +513,16 @@ legend {
 }
 
 /* ---------- Result (step 4) ---------- */
+/* A card on the store background, like the products. */
 .result {
-  min-height: 100dvh;
+  width: min(100% - 2 * var(--space), 480px);
+  margin-block: var(--space);
   justify-content: center;
   text-align: center;
-  max-width: 480px;
+  background: var(--surface);
+  border-radius: var(--radius);
+  box-shadow: var(--shadow);
+  animation: slide-up 0.35s ease-out;
 }
 
 .result .summary {
@@ -618,13 +627,6 @@ legend {
   grid-template-columns: repeat(4, 1fr);
 }
 
-.steps--dark {
-  --steps-done: #7fd1a8;
-  --steps-todo: rgb(255 255 255 / 0.3);
-  --steps-text: rgb(255 255 255 / 0.75);
-  --steps-current-text: #fff;
-}
-
 .steps__item {
   position: relative;
   display: flex;
@@ -667,10 +669,6 @@ legend {
   background: var(--steps-done);
   border-color: var(--steps-done);
   color: #fff;
-}
-
-.steps--dark .steps__item--done .steps__dot {
-  color: var(--green-900);
 }
 
 .steps__item--current .steps__dot {
@@ -815,4 +813,53 @@ legend {
     transform: scale(0.85);
     opacity: 0;
   }
+}
+
+/* ---------- Top bar (every screen) ---------- */
+.topbar {
+  background: var(--green-700);
+  color: #fff;
+  padding-top: env(safe-area-inset-top);
+}
+
+.topbar__inner {
+  width: min(100%, 1080px);
+  margin-inline: auto;
+  padding: 12px var(--space);
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.topbar svg {
+  width: 20px;
+  height: 20px;
+  fill: currentColor;
+  stroke: currentColor;
+  stroke-width: 2;
+  stroke-linejoin: round;
+  flex-shrink: 0;
+}
+
+.topbar__name {
+  font-weight: 800;
+  font-size: 1.1rem;
+  letter-spacing: 0.01em;
+}
+
+.topbar__secure {
+  margin-left: auto;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 0.8rem;
+  font-weight: 600;
+  padding: 4px 10px;
+  border-radius: 999px;
+  background: rgb(255 255 255 / 0.14);
+}
+
+.topbar__secure svg {
+  width: 14px;
+  height: 14px;
 }
