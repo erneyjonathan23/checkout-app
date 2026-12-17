@@ -5,6 +5,7 @@ import { formatCop } from '../domain/money';
 import { finish, refreshTransaction } from '../store/checkoutSlice';
 import { useAppDispatch, useAppSelector } from '../store';
 import { fetchProducts } from '../store/productsSlice';
+import { CheckoutSteps } from './CheckoutSteps';
 
 const MESSAGES: Record<TransactionStatus, { title: string; text: string }> = {
   PENDING: {
@@ -56,6 +57,7 @@ export function ResultScreen() {
 
   return (
     <main className="page result" aria-live="polite">
+      <CheckoutSteps current="Resultado" />
       <div className={`result__icon result__icon--${status.toLowerCase()}`} aria-hidden="true" />
       <h1>{message.title}</h1>
       <p>
