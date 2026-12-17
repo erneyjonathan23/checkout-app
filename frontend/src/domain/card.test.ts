@@ -101,6 +101,13 @@ describe('validateCard', () => {
     });
   });
 
+  it('asks for at least 5 characters in the cardholder name', () => {
+    expect(validateCard({ ...valid, holder: ' gfyg ' }, NOW)).toEqual({
+      holder: 'Escribe el nombre como aparece en la tarjeta',
+    });
+    expect(validateCard({ ...valid, holder: 'Ana P' }, NOW)).toEqual({});
+  });
+
   it('only accepts Visa and Mastercard', () => {
     // A 16-digit number that passes Luhn but is neither brand.
     expect(validateCard({ ...valid, number: '6011111111111117' }, NOW)).toEqual({

@@ -74,6 +74,9 @@ export const isExpiryValid = (expiry: string, now: Date): boolean => {
 export const lastFour = (number: string): string =>
   digitsOnly(number).slice(-4);
 
+/** Shortest cardholder name the payment provider accepts. */
+export const MIN_HOLDER_LENGTH = 5;
+
 export const validateCard = (card: CardForm, now: Date): CardErrors => {
   const errors: CardErrors = {};
   const digits = digitsOnly(card.number);
@@ -82,7 +85,8 @@ export const validateCard = (card: CardForm, now: Date): CardErrors => {
   } else if (!detectBrand(digits)) {
     errors.number = 'Solo aceptamos Visa y Mastercard';
   }
-  if (card.holder.trim().length < 3) {
+  // The payment provider rejects holders shorter than 5 characters.
+  if (card.holder.trim().length < MIN_HOLDER_LENGTH) {
     errors.holder = 'Escribe el nombre como aparece en la tarjeta';
   }
   if (!isExpiryValid(card.expiry, now)) {
