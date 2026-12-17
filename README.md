@@ -279,9 +279,17 @@ Usé un asistente de IA en la terminal (Claude Code) como pareja de programació
 4. **Una rama y un pull request por funcionalidad.** Doce pull requests, de la estructura hexagonal al despliegue. Revisé cada uno y lo fusioné yo, siempre con las pruebas pasando (desde el quinto, también en CI).
 5. **Iterar con lo que veía al probar.** Las mejoras de la interfaz y las validaciones salieron de usar la app desplegada, no de suposiciones.
 
+### Decisiones que tomé yo
+
+- **Alcance según el plazo:** primero lo que suma puntos base (flujo, API, cobertura, despliegue) y después los bonos; de los extras propuestos, elegí el webhook de pagos y la colección de Postman.
+- **DynamoDB en vez de Postgres:** sin costo fijo y sin NAT Gateway (unos 30 USD al mes), con actualizaciones condicionales para el stock.
+- **No conservar la tarjeta al volver a "Cambiar datos":** lo consulté y lo dejé así, porque no guardar el número ni el CVC es lo recomendado (PCI DSS).
+- **Sin rutas públicas de clientes ni de entregas:** expondrían datos personales sin autenticación; la entrega se consulta dentro de la transacción.
+- **Qué pulir de la interfaz:** el indicador de pasos, la paleta sin saltos de color y los errores en el campo exacto salieron de mis pruebas como usuario.
+
 ### Reglas que le puse al asistente
 
-- Ninguna llave privada en el repositorio: solo `.env.example`, y los secretos en variables de entorno de AWS.
+- Las llaves del sandbox (que vienen en el enunciado) solo viven en un `.env` local fuera de git y en variables de entorno de AWS. Revisé el historial completo: no hay ninguna llave privada en el repositorio.
 - No entrar ni modificar el panel compartido del sandbox: integración solo por API.
 - Contar antes qué cuesta o qué publica una acción (crear el repositorio público, desplegar) y esperar mi visto bueno.
 - Más del 80 % de cobertura como condición, no como meta: Jest falla por debajo de ese umbral.
@@ -302,6 +310,12 @@ Usé un asistente de IA en la terminal (Claude Code) como pareja de programació
 | Un nombre de tarjeta de 4 letras pasaba el formulario y la pasarela lo rechazaba con un mensaje genérico | Probando yo la app desplegada | Mínimo de 5 caracteres y el error de la pasarela en el campo exacto |
 | El paso al resumen saltaba de blanco a verde oscuro | Probando yo la app desplegada | Resumen en verde claro, franja común y transiciones |
 | El número de la tarjeta se borraba al volver a "Cambiar datos" | Probando yo la app | Lo dejé así a propósito: no guardar el número ni el CVC es lo recomendado (PCI DSS) |
+
+### Qué haría distinto
+
+- **Comparar desde el principio las reglas del formulario con las de la pasarela.** El mínimo de 5 caracteres del nombre apareció tarde, probando a mano.
+- **Probar la app desplegada antes.** Los hallazgos de interfaz salieron al usarla en la nube; desplegar una primera versión mínima el primer día los habría adelantado.
+- **Agregar pruebas de punta a punta en el navegador** (por ejemplo, Playwright contra el sandbox) además de las pruebas de componentes.
 
 ### Qué aprendí del proceso
 
