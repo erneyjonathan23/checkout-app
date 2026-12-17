@@ -21,6 +21,7 @@ Tienda de una sola página donde la persona elige un producto, paga con tarjeta 
 - [Cómo correrlo](#cómo-correrlo)
 - [Pruebas y cobertura](#pruebas-y-cobertura)
 - [Despliegue](#despliegue)
+- [Uso de IA](#uso-de-ia)
 
 ## Flujo
 
@@ -265,3 +266,57 @@ El script compila el API y la app, crea o actualiza el stack, carga los producto
 - `scripts/destroy.sh` borra todo lo creado.
 
 **Llaves:** se leen de `backend/.env` (que no está en git) y quedan como variables de entorno de la Lambda, cifradas en reposo. Para producción se usaría AWS Secrets Manager.
+
+## Uso de IA
+
+Usé un asistente de IA en la terminal (Claude Code) como pareja de programación. Yo definí el alcance, tomé las decisiones, revisé cada cambio y probé la app; el asistente propuso diseños, escribió la mayor parte del código y las pruebas, y ejecutó los comandos.
+
+### Cómo trabajé
+
+1. **Contexto antes que código.** Primero le pedí analizar el enunciado completo: requisitos, rúbrica, riesgos (llaves en un repositorio público, la cuenta del sandbox compartida, el stock con pagos simultáneos) y qué podía haber cambiado desde que se escribió la prueba.
+2. **Decisiones abiertas, resueltas antes de programar.** Acordamos el stack (Nest.js, React con Redux), la base de datos (DynamoDB, por costo y por las actualizaciones condicionales), las tarifas, el orden de trabajo según el plazo y qué bonos valía la pena hacer.
+3. **Validar supuestos contra el sistema real.** Antes de integrar, comprobamos con una sola consulta que el sandbox siguiera respondiendo con las llaves del enunciado.
+4. **Una rama y un pull request por funcionalidad.** Doce pull requests, de la estructura hexagonal al despliegue. Revisé cada uno y lo fusioné yo, siempre con las pruebas pasando (desde el quinto, también en CI).
+5. **Iterar con lo que veía al probar.** Las mejoras de la interfaz y las validaciones salieron de usar la app desplegada, no de suposiciones.
+
+### Decisiones que tomé yo
+
+- **Alcance según el plazo:** primero lo que suma puntos base (flujo, API, cobertura, despliegue) y después los bonos; de los extras propuestos, elegí el webhook de pagos y la colección de Postman.
+- **DynamoDB en vez de Postgres:** sin costo fijo y sin NAT Gateway (unos 30 USD al mes), con actualizaciones condicionales para el stock.
+- **No conservar la tarjeta al volver a "Cambiar datos":** lo consulté y lo dejé así, porque no guardar el número ni el CVC es lo recomendado (PCI DSS).
+- **Sin rutas públicas de clientes ni de entregas:** expondrían datos personales sin autenticación; la entrega se consulta dentro de la transacción.
+- **Qué pulir de la interfaz:** el indicador de pasos, la paleta sin saltos de color y los errores en el campo exacto salieron de mis pruebas como usuario.
+
+### Reglas que le puse al asistente
+
+- Las llaves del sandbox (que vienen en el enunciado) solo viven en un `.env` local fuera de git y en variables de entorno de AWS. Revisé el historial completo: no hay ninguna llave privada en el repositorio.
+- No entrar ni modificar el panel compartido del sandbox: integración solo por API.
+- Contar antes qué cuesta o qué publica una acción (crear el repositorio público, desplegar) y esperar mi visto bueno.
+- Más del 80 % de cobertura como condición, no como meta: Jest falla por debajo de ese umbral.
+
+### Cómo verifiqué lo que generó
+
+- **Pruebas automáticas:** unitarias y e2e en el backend, de componentes en el front y de la plantilla de infraestructura, más CI en cada pull request.
+- **Contra el sandbox real:** pagos aprobados y rechazados, el stock que sube y baja, y el formato real de los errores de la pasarela.
+- **En la app desplegada:** hice yo mismo el pago de punta a punta y revisé la consola, las cabeceras de seguridad y que el API no se pueda llamar sin pasar por CloudFront.
+- **Contra el enunciado:** una revisión punto por punto de requisitos y rúbrica antes de entregar.
+
+### Lo que encontró la revisión, y no la primera versión
+
+| Hallazgo | Cómo apareció | Qué se cambió |
+|---|---|---|
+| Los tokens de aceptación de la pasarela son de un solo uso | Prueba contra el sandbox | El front los pide de nuevo en cada intento de pago |
+| La Lambda no arrancaba (Node 24 ya no acepta handlers con callback, y Nest 12 es ESM) | Prueba de humo al desplegar | Handler `async` y `--experimental-require-module` |
+| Un nombre de tarjeta de 4 letras pasaba el formulario y la pasarela lo rechazaba con un mensaje genérico | Probando yo la app desplegada | Mínimo de 5 caracteres y el error de la pasarela en el campo exacto |
+| El paso al resumen saltaba de blanco a verde oscuro | Probando yo la app desplegada | Resumen en verde claro, franja común y transiciones |
+| El número de la tarjeta se borraba al volver a "Cambiar datos" | Probando yo la app | Lo dejé así a propósito: no guardar el número ni el CVC es lo recomendado (PCI DSS) |
+
+### Qué haría distinto
+
+- **Comparar desde el principio las reglas del formulario con las de la pasarela.** El mínimo de 5 caracteres del nombre apareció tarde, probando a mano.
+- **Probar la app desplegada antes.** Los hallazgos de interfaz salieron al usarla en la nube; desplegar una primera versión mínima el primer día los habría adelantado.
+- **Agregar pruebas de punta a punta en el navegador** (por ejemplo, Playwright contra el sandbox) además de las pruebas de componentes.
+
+### Qué aprendí del proceso
+
+La IA acelera mucho la escritura de código y pruebas, pero las decisiones que más pesan en esta prueba (no vender dos veces la misma unidad, no guardar datos de la tarjeta, qué datos expone el API, cuánto cuesta la infraestructura) necesitaron criterio y verificación humana. Los errores más útiles no los encontraron las pruebas automáticas, sino probar el producto como lo usaría una persona.
