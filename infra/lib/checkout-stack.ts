@@ -213,6 +213,17 @@ export class CheckoutStack extends Stack {
             value: 'camera=(), microphone=(), geolocation=(), payment=()',
             override: true,
           },
+          // Keep other sites from opening this window or embedding its files.
+          {
+            header: 'Cross-Origin-Opener-Policy',
+            value: 'same-origin',
+            override: true,
+          },
+          {
+            header: 'Cross-Origin-Resource-Policy',
+            value: 'same-origin',
+            override: true,
+          },
         ],
       },
     });

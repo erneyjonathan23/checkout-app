@@ -206,6 +206,18 @@ describe('CheckoutStack', () => {
           }),
           FrameOptions: { FrameOption: 'DENY', Override: true },
         }),
+        CustomHeadersConfig: {
+          Items: Match.arrayWith([
+            Match.objectLike({
+              Header: 'Cross-Origin-Opener-Policy',
+              Value: 'same-origin',
+            }),
+            Match.objectLike({
+              Header: 'Cross-Origin-Resource-Policy',
+              Value: 'same-origin',
+            }),
+          ]),
+        },
       }),
     });
   });
