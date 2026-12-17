@@ -92,7 +92,7 @@ export function ProductPage() {
   return (
     <main className="page">
       <header className="page__header">
-        <h1>Tienda</h1>
+        <h1>Productos</h1>
         <p>Paga seguro con tu tarjeta de crédito.</p>
       </header>
       {status === 'loading' && items.length === 0 && (

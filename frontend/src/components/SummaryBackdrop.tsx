@@ -5,6 +5,7 @@ import { useAppDispatch, useAppSelector } from '../store';
 import { selectSelectedProduct, selectSummary } from '../store/selectors';
 import { CardBrandLogo } from './CardBrandLogo';
 import { CheckoutSteps } from './CheckoutSteps';
+import { TopBar } from './TopBar';
 
 /**
  * Step 3, as a Material "backdrop": the product stays on the back layer and
@@ -28,7 +29,8 @@ export function SummaryBackdrop() {
 
   return (
     <div className="backdrop">
-      <CheckoutSteps current="Resumen" tone="dark" />
+      <TopBar />
+      <CheckoutSteps current="Resumen" />
       <section className="backdrop__back" aria-label="Producto">
         <img src={product.imageUrl} alt="" width={96} height={72} />
         <div>
