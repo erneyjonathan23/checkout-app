@@ -42,6 +42,22 @@ describe('validateDelivery', () => {
       Object.keys(validateDelivery({ addressLine: 'x', city: '', region: 'A' })),
     ).toEqual(['addressLine', 'city', 'region']);
   });
+
+  it('uses the same maximum lengths as the API', () => {
+    const long = 'a'.repeat(81);
+    expect(
+      Object.keys(
+        validateDelivery({ addressLine: 'Calle 10', city: long, region: long }),
+      ),
+    ).toEqual(['city', 'region']);
+    expect(
+      validateCustomer({
+        fullName: 'Ana Pérez',
+        email: `${'a'.repeat(250)}@x.co`,
+        phoneNumber: '3001234567',
+      }),
+    ).toEqual({ email: 'Revisa el correo' });
+  });
 });
 
 describe('summarize and formatCop', () => {

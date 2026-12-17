@@ -4,13 +4,14 @@ import {
   type PayloadAction,
 } from '@reduxjs/toolkit';
 import { backendApi } from '../api/backend';
-import { tokenizeCard } from '../api/cardTokenizer';
+import { CardRejectedError, tokenizeCard } from '../api/cardTokenizer';
 import { ApiError } from '../api/http';
 import type { AcceptanceTokens, Transaction } from '../api/types';
 import {
   detectBrand,
   lastFour,
   type CardBrand,
+  type CardErrors,
   type CardForm,
 } from '../domain/card';
 import type { CustomerForm, DeliveryForm, Fees } from '../domain/checkout';
@@ -41,6 +42,8 @@ export interface CheckoutState {
   transaction: Transaction | null;
   status: 'idle' | 'loading';
   error: string | null;
+  /** Card fields the payment provider refused, shown under each field. */
+  cardErrors: CardErrors;
   notice: string | null;
   polls: number;
 }
@@ -69,6 +72,7 @@ export const initialCheckoutState: CheckoutState = {
   transaction: null,
   status: 'idle',
   error: null,
+  cardErrors: {},
   notice: null,
   polls: 0,
 };
@@ -83,26 +87,35 @@ export interface DetailsInput {
 const messageOf = (error: unknown, fallback: string): string =>
   error instanceof ApiError ? error.message : fallback;
 
-export const submitDetails = createAsyncThunk(
-  'checkout/submitDetails',
-  async (input: DetailsInput, { rejectWithValue }) => {
-    try {
-      const [token, fees] = await Promise.all([
-        tokenizeCard(input.card),
-        backendApi.getFees(),
-      ]);
-      const card: CardSummary = {
-        token,
-        brand: detectBrand(input.card.number),
-        lastFour: lastFour(input.card.number),
-        holder: input.card.holder.trim(),
-      };
-      return { ...input, card, fees };
-    } catch (error) {
-      return rejectWithValue(messageOf(error, 'Algo salió mal. Intenta de nuevo.'));
-    }
-  },
-);
+interface DetailsRejection {
+  message: string;
+  cardErrors?: CardErrors;
+}
+
+export const submitDetails = createAsyncThunk<
+  Omit<DetailsInput, 'card'> & { card: CardSummary; fees: Fees },
+  DetailsInput,
+  { rejectValue: DetailsRejection }
+>('checkout/submitDetails', async (input, { rejectWithValue }) => {
+  try {
+    const [token, fees] = await Promise.all([
+      tokenizeCard(input.card),
+      backendApi.getFees(),
+    ]);
+    const card: CardSummary = {
+      token,
+      brand: detectBrand(input.card.number),
+      lastFour: lastFour(input.card.number),
+      holder: input.card.holder.trim(),
+    };
+    return { ...input, card, fees };
+  } catch (error) {
+    return rejectWithValue({
+      message: messageOf(error, 'Algo salió mal. Intenta de nuevo.'),
+      cardErrors: error instanceof CardRejectedError ? error.fields : undefined,
+    });
+  }
+});
 
 export const loadAcceptance = createAsyncThunk(
   'checkout/loadAcceptance',
@@ -183,6 +196,7 @@ export const checkoutSlice = createSlice({
       state.step = 'product';
       state.card = null;
       state.error = null;
+      state.cardErrors = {};
       state.notice = null;
     },
     editDetails: (state) => {
@@ -197,6 +211,7 @@ export const checkoutSlice = createSlice({
       .addCase(submitDetails.pending, (state) => {
         state.status = 'loading';
         state.error = null;
+        state.cardErrors = {};
       })
       .addCase(submitDetails.fulfilled, (state, { payload }) => {
         state.status = 'idle';
@@ -211,7 +226,9 @@ export const checkoutSlice = createSlice({
       })
       .addCase(submitDetails.rejected, (state, action) => {
         state.status = 'idle';
-        state.error = action.payload as string;
+        state.error =
+          action.payload?.message ?? 'Algo salió mal. Intenta de nuevo.';
+        state.cardErrors = action.payload?.cardErrors ?? {};
       })
       .addCase(loadAcceptance.fulfilled, (state, { payload }) => {
         state.acceptance = payload;

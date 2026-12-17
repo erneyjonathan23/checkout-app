@@ -33,7 +33,8 @@ export const validateCustomer = (
   if (fullName.length < 3 || fullName.length > 100) {
     errors.fullName = 'Escribe tu nombre completo';
   }
-  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(customer.email.trim())) {
+  const email = customer.email.trim();
+  if (email.length > 254 || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
     errors.email = 'Revisa el correo';
   }
   if (!/^\+?\d{7,15}$/.test(customer.phoneNumber.replace(/\s/g, ''))) {
@@ -50,10 +51,10 @@ export const validateDelivery = (
   if (address.length < 5 || address.length > 200) {
     errors.addressLine = 'Escribe la dirección completa';
   }
-  if (delivery.city.trim().length < 2) errors.city = 'Escribe la ciudad';
-  if (delivery.region.trim().length < 2) {
-    errors.region = 'Escribe el departamento';
-  }
+  const city = delivery.city.trim().length;
+  if (city < 2 || city > 80) errors.city = 'Escribe la ciudad';
+  const region = delivery.region.trim().length;
+  if (region < 2 || region > 80) errors.region = 'Escribe el departamento';
   return errors;
 };
 

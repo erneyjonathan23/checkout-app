@@ -42,6 +42,8 @@ export function CheckoutModal({ now = () => new Date() }: { now?: () => Date }) 
   const [errors, setErrors] = useState<Errors>(noErrors);
   const firstField = useRef<HTMLInputElement>(null);
   const loading = checkout.status === 'loading';
+  // Our own checks, plus the fields the payment provider refused.
+  const cardErrors = { ...checkout.cardErrors, ...errors.card };
   const brand = detectBrand(card.number);
 
   useEffect(() => {
@@ -104,7 +106,7 @@ export function CheckoutModal({ now = () => new Date() }: { now?: () => Date }) 
               autoComplete="cc-number"
               placeholder="0000 0000 0000 0000"
               value={card.number}
-              error={errors.card.number}
+              error={cardErrors.number}
               adornment={<CardBrandLogo brand={brand} />}
               onChange={(e) =>
                 setCard({ ...card, number: formatCardNumber(e.target.value) })
@@ -114,7 +116,7 @@ export function CheckoutModal({ now = () => new Date() }: { now?: () => Date }) 
               label="Nombre en la tarjeta"
               autoComplete="cc-name"
               value={card.holder}
-              error={errors.card.holder}
+              error={cardErrors.holder}
               onChange={(e) => setCard({ ...card, holder: e.target.value })}
             />
             <div className="row">
@@ -124,7 +126,7 @@ export function CheckoutModal({ now = () => new Date() }: { now?: () => Date }) 
                 autoComplete="cc-exp"
                 placeholder="MM/AA"
                 value={card.expiry}
-                error={errors.card.expiry}
+                error={cardErrors.expiry}
                 onChange={(e) =>
                   setCard({ ...card, expiry: formatExpiry(e.target.value) })
                 }
@@ -136,7 +138,7 @@ export function CheckoutModal({ now = () => new Date() }: { now?: () => Date }) 
                 type="password"
                 maxLength={3}
                 value={card.cvc}
-                error={errors.card.cvc}
+                error={cardErrors.cvc}
                 onChange={(e) =>
                   setCard({ ...card, cvc: e.target.value.replace(/\D/g, '') })
                 }
