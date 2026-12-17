@@ -9,13 +9,17 @@ import {
 } from '../../test/fixtures';
 import { renderWithStore } from '../../test/render';
 import { backendApi } from '../api/backend';
-import { tokenizeCard } from '../api/cardTokenizer';
+import { CardRejectedError, tokenizeCard } from '../api/cardTokenizer';
 import { ApiError } from '../api/http';
 import { initialCheckoutState } from '../store/checkoutSlice';
 import { CheckoutModal } from './CheckoutModal';
 
 jest.mock('../api/backend');
-jest.mock('../api/cardTokenizer');
+// Real CardRejectedError, mocked network call.
+jest.mock('../api/cardTokenizer', () => ({
+  ...jest.requireActual('../api/cardTokenizer'),
+  tokenizeCard: jest.fn(),
+}));
 const api = jest.mocked(backendApi);
 const tokenize = jest.mocked(tokenizeCard);
 
@@ -110,6 +114,28 @@ describe('CheckoutModal', () => {
     await user.click(screen.getByRole('button', { name: 'Continuar' }));
 
     expect(await screen.findByText('No pudimos validar la tarjeta.')).toBeInTheDocument();
+  });
+
+  it('shows under the field what the provider refused', async () => {
+    tokenize.mockRejectedValue(
+      new CardRejectedError({ holder: 'Nombre demasiado corto' }),
+    );
+    api.getFees.mockResolvedValue(FEES);
+    const user = userEvent.setup();
+    renderWithStore(<CheckoutModal now={NOW} />, { checkout: detailsState });
+
+    await fillForm(user);
+    await user.click(screen.getByRole('button', { name: 'Continuar' }));
+
+    expect(
+      await screen.findByText('Nombre demasiado corto'),
+    ).toBeInTheDocument();
+    expect(screen.getByLabelText('Nombre en la tarjeta')).toHaveAccessibleDescription(
+      'Nombre demasiado corto',
+    );
+    expect(
+      screen.getByText('Revisa los datos marcados de la tarjeta.'),
+    ).toHaveAttribute('role', 'alert');
   });
 
   it('closes with the button or Escape', async () => {

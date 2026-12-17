@@ -1,6 +1,6 @@
 import { mockFetch } from '../../test/fetch';
 import { VALID_CARD } from '../../test/fixtures';
-import { tokenizeCard } from './cardTokenizer';
+import { CardRejectedError, tokenizeCard } from './cardTokenizer';
 
 describe('tokenizeCard', () => {
   it('sends the card to the provider with the public key', async () => {
@@ -26,6 +26,35 @@ describe('tokenizeCard', () => {
       tokenizeCard({ ...VALID_CARD, expiry: '8/29' }),
     ).rejects.toThrow('Fecha de vencimiento inválida');
     expect(fetch).not.toHaveBeenCalled();
+  });
+
+  it('says which fields the provider refused, in our own words', async () => {
+    mockFetch({
+      status: 422,
+      body: {
+        error: {
+          type: 'INPUT_VALIDATION_ERROR',
+          messages: {
+            card_holder: ['no debe contener menos de 5 caracteres'],
+            cvc: ['debe coincidir con el patron'],
+            exp_year: ['inválido'],
+            unknown_field: ['x'],
+          },
+        },
+      },
+    });
+    const error = await tokenizeCard(VALID_CARD).catch((e: unknown) => e);
+
+    expect(error).toBeInstanceOf(CardRejectedError);
+    expect(error).toMatchObject({
+      status: 422,
+      message: 'Revisa los datos marcados de la tarjeta.',
+      fields: {
+        holder: 'Escribe el nombre como aparece en la tarjeta (mínimo 5 letras)',
+        cvc: 'Son 3 dígitos',
+        expiry: 'Fecha inválida o vencida',
+      },
+    });
   });
 
   it('hides the provider message behind a generic one', async () => {

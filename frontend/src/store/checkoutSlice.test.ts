@@ -9,7 +9,7 @@ import {
   VALID_CARD,
 } from '../../test/fixtures';
 import { backendApi } from '../api/backend';
-import { tokenizeCard } from '../api/cardTokenizer';
+import { CardRejectedError, tokenizeCard } from '../api/cardTokenizer';
 import { ApiError } from '../api/http';
 import {
   closeCheckout,
@@ -25,7 +25,11 @@ import {
 import { makeStore } from './index';
 
 jest.mock('../api/backend');
-jest.mock('../api/cardTokenizer');
+// Real CardRejectedError, mocked network call.
+jest.mock('../api/cardTokenizer', () => ({
+  ...jest.requireActual('../api/cardTokenizer'),
+  tokenizeCard: jest.fn(),
+}));
 
 const api = jest.mocked(backendApi);
 const tokenize = jest.mocked(tokenizeCard);
@@ -94,6 +98,30 @@ describe('submitDetails', () => {
     expect(store.getState().checkout.error).toBe(
       'Algo salió mal. Intenta de nuevo.',
     );
+  });
+
+  it('keeps the fields the provider refused, until the next try', async () => {
+    tokenize.mockRejectedValueOnce(
+      new CardRejectedError({ holder: 'Nombre corto' }),
+    );
+    api.getFees.mockResolvedValue(FEES);
+    const store = makeStore({ ...initialCheckoutState, step: 'details' });
+
+    await store.dispatch(submitDetails(details));
+    expect(store.getState().checkout).toMatchObject({
+      error: 'Revisa los datos marcados de la tarjeta.',
+      cardErrors: { holder: 'Nombre corto' },
+    });
+
+    tokenize.mockResolvedValueOnce('tok_2');
+    await store.dispatch(submitDetails(details));
+    expect(store.getState().checkout.cardErrors).toEqual({});
+
+    store.dispatch(editDetails());
+    tokenize.mockRejectedValueOnce(new CardRejectedError({ cvc: 'CVC' }));
+    await store.dispatch(submitDetails(details));
+    store.dispatch(closeCheckout());
+    expect(store.getState().checkout.cardErrors).toEqual({});
   });
 });
 

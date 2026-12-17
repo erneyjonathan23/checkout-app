@@ -1,12 +1,15 @@
 export class ApiError extends Error {
   readonly status: number;
   readonly code?: string;
+  /** Parsed error body, to read field details. Never shown as is. */
+  readonly body?: unknown;
 
-  constructor(status: number, message: string, code?: string) {
+  constructor(status: number, message: string, code?: string, body?: unknown) {
     super(message);
     this.name = 'ApiError';
     this.status = status;
     this.code = code;
+    this.body = body;
   }
 }
 
@@ -35,7 +38,7 @@ export const requestJson = async <T>(
     const message = Array.isArray(error.message)
       ? error.message.join(', ')
       : (error.message ?? `Error ${response.status}`);
-    throw new ApiError(response.status, message, error.code);
+    throw new ApiError(response.status, message, error.code, body);
   }
   return body as T;
 };

@@ -95,10 +95,17 @@ describe('validateCard', () => {
       ),
     ).toEqual({
       number: 'Revisa el número de la tarjeta',
-      holder: 'Escribe el nombre como aparece en la tarjeta',
+      holder: 'Escribe el nombre como aparece en la tarjeta (mínimo 5 letras)',
       expiry: 'Fecha inválida o vencida',
       cvc: 'Son 3 dígitos',
     });
+  });
+
+  it('asks for at least 5 characters in the cardholder name', () => {
+    expect(validateCard({ ...valid, holder: ' gfyg ' }, NOW)).toEqual({
+      holder: 'Escribe el nombre como aparece en la tarjeta (mínimo 5 letras)',
+    });
+    expect(validateCard({ ...valid, holder: 'Ana P' }, NOW)).toEqual({});
   });
 
   it('only accepts Visa and Mastercard', () => {

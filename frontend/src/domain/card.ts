@@ -9,6 +9,14 @@ export interface CardForm {
 
 export type CardErrors = Partial<Record<keyof CardForm, string>>;
 
+/** What each card field asks for when it is wrong. */
+export const CARD_MESSAGES: Record<keyof CardForm, string> = {
+  number: 'Revisa el número de la tarjeta',
+  holder: 'Escribe el nombre como aparece en la tarjeta (mínimo 5 letras)',
+  expiry: 'Fecha inválida o vencida',
+  cvc: 'Son 3 dígitos',
+};
+
 export const digitsOnly = (value: string): string => value.replace(/\D/g, '');
 
 /** Visa: starts with 4. Mastercard: 51–55 or 2221–2720. */
@@ -74,22 +82,26 @@ export const isExpiryValid = (expiry: string, now: Date): boolean => {
 export const lastFour = (number: string): string =>
   digitsOnly(number).slice(-4);
 
+/** Shortest cardholder name the payment provider accepts. */
+export const MIN_HOLDER_LENGTH = 5;
+
 export const validateCard = (card: CardForm, now: Date): CardErrors => {
   const errors: CardErrors = {};
   const digits = digitsOnly(card.number);
   if (digits.length !== 16 || !passesLuhn(digits)) {
-    errors.number = 'Revisa el número de la tarjeta';
+    errors.number = CARD_MESSAGES.number;
   } else if (!detectBrand(digits)) {
     errors.number = 'Solo aceptamos Visa y Mastercard';
   }
-  if (card.holder.trim().length < 3) {
-    errors.holder = 'Escribe el nombre como aparece en la tarjeta';
+  // The payment provider rejects holders shorter than 5 characters.
+  if (card.holder.trim().length < MIN_HOLDER_LENGTH) {
+    errors.holder = CARD_MESSAGES.holder;
   }
   if (!isExpiryValid(card.expiry, now)) {
-    errors.expiry = 'Fecha inválida o vencida';
+    errors.expiry = CARD_MESSAGES.expiry;
   }
   if (!/^\d{3}$/.test(card.cvc)) {
-    errors.cvc = 'Son 3 dígitos';
+    errors.cvc = CARD_MESSAGES.cvc;
   }
   return errors;
 };
